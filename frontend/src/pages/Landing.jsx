@@ -1,10 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Sparkles, Brain, Network } from "lucide-react";
-import { useAuth } from "../lib/auth";
 
 export default function Landing() {
   const nav = useNavigate();
-  const { user } = useAuth();
 
   return (
     <div className="min-h-screen grain">
@@ -14,15 +12,9 @@ export default function Landing() {
           Sapiens<span className="text-emerald-500">.</span>
         </div>
         <div className="flex items-center gap-3">
-          {user ? (
-            <Link to="/dashboard" className="pill text-sm font-medium bg-zinc-950 text-white hover:bg-zinc-800 px-4 py-2 rounded-full" data-testid="landing-go-dashboard">
-              Ir para o painel
-            </Link>
-          ) : (
-            <Link to="/login" className="pill text-sm font-medium text-zinc-900 hover:text-zinc-600 px-3 py-2" data-testid="landing-login">
-              Entrar
-            </Link>
-          )}
+          <Link to="/dashboard" className="pill text-sm font-medium bg-zinc-950 text-white hover:bg-zinc-800 px-4 py-2 rounded-full" data-testid="landing-go-dashboard">
+            Ir para o painel
+          </Link>
         </div>
       </div>
 
@@ -42,7 +34,7 @@ export default function Landing() {
         </p>
         <div className="reveal reveal-delay-4 mt-10 flex items-center justify-center gap-3">
           <button
-            onClick={() => nav(user ? "/exams" : "/login")}
+            onClick={() => nav("/exams")}
             className="pill inline-flex items-center gap-2 bg-zinc-950 hover:bg-zinc-800 text-white text-base font-medium px-7 py-4 rounded-full"
             data-testid="landing-analyze-cta"
           >

@@ -101,18 +101,30 @@ async def _resolve_user(request: Request) -> User | None:
     return User(**user_doc)
 
 
+async def _ensure_guest() -> User:
+    """Login has been removed. The whole site is public and runs under a single
+    shared 'guest' account so every user-scoped feature keeps working."""
+    doc = await _db.users.find_one({"user_id": "guest"}, {"_id": 0, "password_hash": 0})
+    if not doc:
+        guest = User(
+            user_id="guest",
+            email="guest@sapiens.com",
+            name="Convidado",
+            provider="guest",
+            is_admin=True,
+        )
+        await _db.users.insert_one(guest.model_dump())
+        doc = guest.model_dump()
+        doc.pop("password_hash", None)
+    return User(**doc)
+
+
 async def require_user(request: Request) -> User:
-    user = await _resolve_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    return user
+    return await _ensure_guest()
 
 
 async def require_admin(request: Request) -> User:
-    user = await require_user(request)
-    if not user.is_admin:
-        raise HTTPException(status_code=403, detail="Admin access required")
-    return user
+    return await _ensure_guest()
 
 
 @router.post("/signup")
