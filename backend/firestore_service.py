@@ -368,6 +368,11 @@ def _update_cognitivo_sync(sid: str, ontologia: dict, acertou: bool) -> dict:
             cur["acertos"] = int(cur.get("acertos", 0)) + (1 if acertou else 0)
             bucket[_id] = cur
         data[kind] = bucket
+    # timeline snapshot: domain scores AFTER this answer (bounded to last 200)
+    snap_dom = {k: int(v.get("score", 0)) for k, v in (data.get("dominios") or {}).items()}
+    hist = data.get("historico") or []
+    hist.append({"timestamp": _now_iso(), "dominios": snap_dom})
+    data["historico"] = hist[-200:]
     data["student_id"] = str(sid)
     data["updated_at"] = _now_iso()
     ref.set(data)
@@ -386,6 +391,7 @@ def _get_cognitivo_sync(sid: str) -> dict:
         "dominios": data.get("dominios") or {},
         "competencias": data.get("competencias") or {},
         "processos": data.get("processos") or {},
+        "historico": data.get("historico") or [],
         "updated_at": data.get("updated_at"),
     }
 

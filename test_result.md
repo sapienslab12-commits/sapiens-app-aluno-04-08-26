@@ -249,15 +249,51 @@ frontend:
           agent: "testing"
           comment: "Clear filter button (data-testid='practice-clear-filter') works correctly. Clicking 'Limpar' removes filter banner and reloads full question set. Counter changes from 'Questão 1 de 1' to 'Questão 1 de 18'. URL params cleared (dominio, competencia, processo removed)."
 
+  - task: "Cognitive Profile - Readable Labels in Charts (Catálogo)"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/CognitiveProfile.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "All three bar charts (data-testid cog-chart-dominios, cog-chart-competencias, cog-chart-processos) display HUMAN-READABLE names on Y-axis, NOT raw IDs. Verified labels: Domínios shows 'Raciocínio Quantitativo', 'Compreensão Textual', 'Raciocínio Espacial', 'Raciocínio Simbólico-Algébrico', 'Raciocínio sob Incerteza' (not DOM-QUANT, DOM-TEXTUAL, etc.). Processos shows 'Comparação de razões e proporções', 'Extração de dados do enunciado', 'Relações métricas em figuras', etc. (not PROC-QUANT-01, PROC-TEXT-01, etc.). Competências shows 'Números e Operações', 'Geometria e Medidas', 'Combinatória e Probabilidade', etc. (not COMP-01, COMP-02, etc.). Label mapping via getLabel() function working correctly."
+
+  - task: "Cognitive Profile - Recommendation Card"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/CognitiveProfile.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Recommendation card (data-testid='cog-recommendation') appears near top with text 'RECOMENDADO PARA VOCÊ'. Correctly identifies and highlights weakest domain: 'Raciocínio Quantitativo' (DOM-QUANT with score 10/100, 0/4 acertos). CTA button (data-testid='cog-reco-cta') displays 'Praticar agora' and navigates to /questoes?dominio=DOM-QUANT. Filter banner (data-testid='practice-onto-filter') correctly shows 'Filtrando por Domínio: Raciocínio Quantitativo' on questions page. Full flow working as expected."
+
+  - task: "Cognitive Profile - Evolution Timeline Chart"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/CognitiveProfile.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Evolution timeline (data-testid='cog-evolution') renders correctly with title 'Evolução no tempo'. LineChart displays 5 colored line paths (one per domain) with <path> elements. Legend shows readable domain names: 'Compreensão Textual', 'Raciocínio Espacial', 'Raciocínio Quantitativo', 'Raciocínio Simbólico-Algébrico', 'Raciocínio sob Incerteza'. X-axis represents answer sequence (idx 1-6 visible). Chart only appears when historico has 2+ snapshots. All requirements met."
+
 metadata:
   created_by: "testing_agent"
-  version: "1.1"
-  test_sequence: 2
+  version: "1.2"
+  test_sequence: 3
   run_ui: true
 
 test_plan:
   current_focus:
-    - "All tasks tested and verified including cognitive score feature"
+    - "All tasks tested and verified including cognitive score feature and new Cognitivo tab features"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
@@ -267,3 +303,5 @@ agent_communication:
       message: "Initial testing complete. All features tested successfully. Questions page (/questoes) displays 18 questions with proper feedback, explanations, and navigation. Admin behavior import (/admin/behavior) successfully imports sample data and displays student events. No network errors or console errors detected. All data-testids are correctly implemented."
     - agent: "testing"
       message: "Cognitive score feature testing complete. All functionality working correctly: (1) Answering questions updates cognitive scores via POST /api/questions/{id}/answer. (2) GET /api/students/me/cognitivo returns score data with dominios, competencias, processos. (3) /cognitive-profile page displays 3 horizontal bar charts (Domínios: 5 bars, Competências: 5 bars, Processos: 7 bars) with 0-100 X-axis range. (4) Clicking bars navigates to /questoes with ontology filter (e.g., ?processo=PROC-INC-04). (5) Filter banner appears showing filtered type and ID. (6) Question count correctly reduced (tested: 1 of 1 vs full 18). (7) Clear filter button removes filter and restores full question set. No console errors. All data-testids present and functional."
+    - agent: "testing"
+      message: "Three new Cognitivo tab features tested and verified: (1) READABLE LABELS: All three charts (Domínios, Competências, Processos) display human-readable names on Y-axis (e.g., 'Raciocínio Quantitativo' not 'DOM-QUANT', 'Comparação de razões e proporções' not 'PROC-QUANT-01'). Label mapping via getLabel() working correctly. (2) RECOMMENDATION CARD: Card appears with 'Recomendado para você', correctly identifies weakest domain (Raciocínio Quantitativo, score 10/100), CTA button 'Praticar agora' navigates to /questoes?dominio=DOM-QUANT, filter banner shows 'Filtrando por Domínio: Raciocínio Quantitativo'. (3) EVOLUTION TIMELINE: Chart renders with title 'Evolução no tempo', 5 colored line paths (one per domain), legend with readable domain names, X-axis showing answer sequence (1-6). All features working as specified. No console errors."
