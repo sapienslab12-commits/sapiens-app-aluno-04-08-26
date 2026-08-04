@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Nav from "../components/Nav";
 import { api } from "../lib/api";
+import { getStudentId } from "../lib/student";
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +34,9 @@ export default function Practice() {
   const [checking, setChecking] = useState(false);
   const [showResolucao, setShowResolucao] = useState(false);
 
+  // when the current question became visible (for tempo_resposta_segundos)
+  const shownAtRef = useRef(Date.now());
+
   useEffect(() => {
     api.get("/questions/facets").then(({ data }) => setFacets(data)).catch(() => {});
   }, []);
@@ -59,14 +63,23 @@ export default function Practice() {
     setResult(null);
     setShowResolucao(false);
     setChecking(false);
+    shownAtRef.current = Date.now();
   }
 
   async function pick(letra) {
     if (result || checking || !current) return;
     setSelected(letra);
     setChecking(true);
+    const tempo = Math.max(0, (Date.now() - shownAtRef.current) / 1000);
     try {
-      const { data } = await api.post(`/questions/${current.id}/answer`, { letra });
+      const { data } = await api.post(`/questions/${current.id}/answer`, {
+        letra,
+        student_id: getStudentId(),
+        tempo_resposta_segundos: tempo,
+        mudou_resposta: false,
+        quantidade_tentativas: 1,
+        pulou_questao: false,
+      });
       setResult(data);
     } catch (e) {
       setError("Erro ao verificar a resposta.");

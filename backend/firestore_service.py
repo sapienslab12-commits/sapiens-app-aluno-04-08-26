@@ -174,6 +174,29 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _ensure_student_sync(client, sid: str, nome: str | None = None):
+    """Ensure `estudantes/{sid}` exists — this document is the student's
+    identification file. Behavior events live in its `behavior` subcollection.
+    """
+    ref = client.collection(STUDENTS_COLLECTION).document(str(sid))
+    now = _now_iso()
+    snap = ref.get()
+    if not snap.exists:
+        ref.set({
+            "student_id": str(sid),
+            "nome": nome,
+            "anonimo": str(sid).startswith("anon_") or str(sid) in ("anonimo", "guest"),
+            "created_at": now,
+            "updated_at": now,
+        })
+    else:
+        update = {"updated_at": now}
+        if nome:
+            update["nome"] = nome
+        ref.update(update)
+    return ref
+
+
 def _import_behavior_sync(events: list[dict]):
     client = _get_client()
     ok, errors = 0, []
@@ -187,12 +210,19 @@ def _import_behavior_sync(events: list[dict]):
             continue
         eid = ev.get("event_id") or f"evt_{uuid.uuid4().hex[:12]}"
         payload = {**ev, "event_id": eid, "student_id": str(sid), "_imported_at": _now_iso()}
-        student_ref = client.collection(STUDENTS_COLLECTION).document(str(sid))
-        # ensure the student "folder" exists
-        student_ref.set({"student_id": str(sid), "updated_at": _now_iso()}, merge=True)
+        student_ref = _ensure_student_sync(client, str(sid))
         student_ref.collection(BEHAVIOR_SUBCOLLECTION).document(str(eid)).set(payload)
         ok += 1
     return ok, errors
+
+
+def _record_event_sync(sid: str, event: dict) -> str:
+    """Write a single behavior event to estudantes/{sid}/behavior/{event_id}."""
+    client = _get_client()
+    ref = _ensure_student_sync(client, str(sid))
+    eid = event["event_id"]
+    ref.collection(BEHAVIOR_SUBCOLLECTION).document(str(eid)).set(event)
+    return eid
 
 
 def _list_students_sync():
@@ -234,3 +264,45 @@ async def list_students():
 
 async def get_student_behavior(student_id: str):
     return await run_in_threadpool(_get_behavior_sync, student_id)
+
+
+async def record_answer_event(
+    student_id: str,
+    item_id: str,
+    alternativa_escolhida: str,
+    acertou: bool,
+    tempo_resposta_segundos=None,
+    mudou_resposta: bool = False,
+    quantidade_tentativas: int = 1,
+    pulou_questao: bool = False,
+) -> dict:
+    """Build one behavior event using the PRD schema and write it to
+    estudantes/{student_id}/behavior/{event_id}. Returns the stored event.
+    """
+    tempo = None
+    if tempo_resposta_segundos is not None:
+        try:
+            tempo = round(float(tempo_resposta_segundos), 2)
+        except (TypeError, ValueError):
+            tempo = None
+    event = {
+        "event_id": f"evt_{uuid.uuid4().hex[:16]}",
+        "student_id": str(student_id),
+        "item_id": item_id,
+        "timestamp": _now_iso(),
+        "resposta": {
+            "alternativa_escolhida": alternativa_escolhida,
+            "acertou": bool(acertou),
+        },
+        "desempenho": {
+            "tempo_resposta_segundos": tempo,
+        },
+        "interacao": {
+            "mudou_resposta": bool(mudou_resposta),
+            "quantidade_tentativas": int(quantidade_tentativas or 1),
+            "pulou_questao": bool(pulou_questao),
+        },
+    }
+    await run_in_threadpool(_record_event_sync, str(student_id), event)
+    logger.info("Firestore: recorded answer event %s for student %s.", event["event_id"], student_id)
+    return event
