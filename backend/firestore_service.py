@@ -1,0 +1,236 @@
+"""Read-only access to the Sapiens Firestore dataset (collection `itens`).
+
+The upstream annotation pipeline stores every question inside a nested
+`pipeline` object. This module reads those documents, normalizes them into a
+clean shape for the quiz UI, and caches them in memory. The Firestore
+service-account credential lives only on the backend and is never exposed.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import time
+import uuid
+from datetime import datetime, timezone
+
+import firebase_admin
+from fastapi.concurrency import run_in_threadpool
+from firebase_admin import credentials, firestore
+
+logger = logging.getLogger("sapiens.firestore")
+
+COLLECTION = "itens"
+CACHE_TTL = 300  # seconds
+
+_client = None
+_cache = {"items": None, "by_id": {}, "ts": 0.0}
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        try:
+            app = firebase_admin.get_app()
+        except ValueError:
+            key_path = os.environ.get("FIRESTORE_KEY_PATH", "/app/backend/firestore_key.json")
+            cred = credentials.Certificate(key_path)
+            app = firebase_admin.initialize_app(cred)
+        _client = firestore.client(app)
+    return _client
+
+
+def _transform(doc_id: str, data: dict) -> dict:
+    """Flatten a raw Firestore `itens` document into the quiz shape."""
+    pipeline = data.get("pipeline") or {}
+    questao = pipeline.get("questao") or {}
+    fonte = pipeline.get("fonte") or {}
+    pedagogia = pipeline.get("pedagogia") or {}
+    qualidade = pipeline.get("qualidade") or {}
+    distratores = pipeline.get("distratores") or []
+    alternativas = questao.get("alternativas") or []
+
+    correct = next((a.get("letra") for a in alternativas if a.get("correta")), None)
+    if not correct:
+        correct = data.get("resposta_correta")
+
+    # explanation per WRONG alternative, keyed by its letter
+    explicacoes = {}
+    for d in distratores:
+        letra = d.get("alternativa")
+        if letra and d.get("explicacao"):
+            explicacoes[letra] = d.get("explicacao")
+
+    return {
+        "id": doc_id,
+        "banca": fonte.get("banca") or data.get("banca"),
+        "ano": fonte.get("ano") or data.get("ano"),
+        "disciplina": fonte.get("disciplina") or data.get("disciplina"),
+        "conteudo": fonte.get("conteudo"),
+        "tema": fonte.get("tema") or data.get("tema"),
+        "prova": fonte.get("prova"),
+        "numero": fonte.get("numero") or data.get("question_number"),
+        "enunciado": questao.get("enunciado"),
+        "alternativas": [
+            {"letra": a.get("letra"), "texto": a.get("texto")}
+            for a in alternativas
+            if a.get("letra")
+        ],
+        "resposta_correta": correct,
+        "explicacoes": explicacoes,
+        "resolucao": {
+            "estrategia": pedagogia.get("estrategia"),
+            "passos": pedagogia.get("passos") or [],
+            "dicas": pedagogia.get("dicas") or [],
+            "erros_comuns": pedagogia.get("erros_comuns") or [],
+        },
+        "observacoes": qualidade.get("observacoes"),
+    }
+
+
+def _load_sync():
+    client = _get_client()
+    items, by_id = [], {}
+    for snap in client.collection(COLLECTION).stream():
+        t = _transform(snap.id, snap.to_dict() or {})
+        if t["enunciado"] and len(t["alternativas"]) >= 2:
+            items.append(t)
+            by_id[t["id"]] = t
+    # stable order: by discipline then question number
+    items.sort(key=lambda x: (str(x.get("disciplina") or ""), str(x.get("numero") or "")))
+    return items, by_id
+
+
+async def _ensure_loaded(force: bool = False):
+    now = time.time()
+    if not force and _cache["items"] is not None and now - _cache["ts"] < CACHE_TTL:
+        return
+    items, by_id = await run_in_threadpool(_load_sync)
+    _cache.update(items=items, by_id=by_id, ts=now)
+    logger.info("Firestore: loaded %d questions from '%s'.", len(items), COLLECTION)
+
+
+def _public_view(item: dict) -> dict:
+    """Question fields safe to send before the student answers (no answer key)."""
+    return {
+        "id": item["id"],
+        "banca": item["banca"],
+        "ano": item["ano"],
+        "disciplina": item["disciplina"],
+        "conteudo": item["conteudo"],
+        "tema": item["tema"],
+        "prova": item["prova"],
+        "numero": item["numero"],
+        "enunciado": item["enunciado"],
+        "alternativas": item["alternativas"],
+    }
+
+
+async def list_questions(banca: str | None = None, disciplina: str | None = None) -> list[dict]:
+    await _ensure_loaded()
+    items = _cache["items"] or []
+    if banca:
+        items = [i for i in items if (i.get("banca") or "").lower() == banca.lower()]
+    if disciplina:
+        items = [i for i in items if (i.get("disciplina") or "").lower() == disciplina.lower()]
+    return [_public_view(i) for i in items]
+
+
+async def check_answer(question_id: str, letra: str) -> dict | None:
+    await _ensure_loaded()
+    item = (_cache["by_id"] or {}).get(question_id)
+    if not item:
+        return None
+    correct_letter = item.get("resposta_correta")
+    is_correct = bool(letra) and letra == correct_letter
+    explicacao = None
+    if not is_correct:
+        # per-alternative explanation from Firestore distratores, if present
+        explicacao = item.get("explicacoes", {}).get(letra)
+    return {
+        "correct": is_correct,
+        "resposta_correta": correct_letter,
+        "explicacao": explicacao,
+        "resolucao": item.get("resolucao"),
+        "observacoes": item.get("observacoes"),
+    }
+
+
+async def facets() -> dict:
+    await _ensure_loaded()
+    items = _cache["items"] or []
+    bancas = sorted({i.get("banca") for i in items if i.get("banca")})
+    disciplinas = sorted({i.get("disciplina") for i in items if i.get("disciplina")})
+    return {"total": len(items), "bancas": bancas, "disciplinas": disciplinas}
+
+
+# ---------------------------------------------------------------------------
+# Student behavior  ->  estudantes/{student_id}/behavior/{event_id}
+# ---------------------------------------------------------------------------
+STUDENTS_COLLECTION = "estudantes"
+BEHAVIOR_SUBCOLLECTION = "behavior"
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _import_behavior_sync(events: list[dict]):
+    client = _get_client()
+    ok, errors = 0, []
+    for i, ev in enumerate(events):
+        if not isinstance(ev, dict):
+            errors.append({"index": i, "error": "evento não é um objeto JSON"})
+            continue
+        sid = ev.get("student_id")
+        if not sid:
+            errors.append({"index": i, "error": "campo 'student_id' ausente"})
+            continue
+        eid = ev.get("event_id") or f"evt_{uuid.uuid4().hex[:12]}"
+        payload = {**ev, "event_id": eid, "student_id": str(sid), "_imported_at": _now_iso()}
+        student_ref = client.collection(STUDENTS_COLLECTION).document(str(sid))
+        # ensure the student "folder" exists
+        student_ref.set({"student_id": str(sid), "updated_at": _now_iso()}, merge=True)
+        student_ref.collection(BEHAVIOR_SUBCOLLECTION).document(str(eid)).set(payload)
+        ok += 1
+    return ok, errors
+
+
+def _list_students_sync():
+    client = _get_client()
+    out = []
+    for doc in client.collection(STUDENTS_COLLECTION).stream():
+        d = doc.to_dict() or {}
+        count = 0
+        for _ in doc.reference.collection(BEHAVIOR_SUBCOLLECTION).stream():
+            count += 1
+        out.append({
+            "student_id": doc.id,
+            "updated_at": d.get("updated_at"),
+            "events": count,
+        })
+    out.sort(key=lambda x: str(x.get("student_id") or ""))
+    return out
+
+
+def _get_behavior_sync(student_id: str):
+    client = _get_client()
+    ref = client.collection(STUDENTS_COLLECTION).document(str(student_id))
+    events = []
+    for e in ref.collection(BEHAVIOR_SUBCOLLECTION).stream():
+        events.append(e.to_dict() or {})
+    events.sort(key=lambda x: str(x.get("timestamp") or ""))
+    return events
+
+
+async def import_behavior(events: list[dict]):
+    ok, errors = await run_in_threadpool(_import_behavior_sync, events)
+    logger.info("Firestore: imported %d behavior events (%d errors).", ok, len(errors))
+    return {"imported": ok, "errors": errors}
+
+
+async def list_students():
+    return await run_in_threadpool(_list_students_sync)
+
+
+async def get_student_behavior(student_id: str):
+    return await run_in_threadpool(_get_behavior_sync, student_id)

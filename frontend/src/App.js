@@ -19,6 +19,8 @@ import AdminAnnotations from "./pages/AdminAnnotations";
 import StudentHistory from "./pages/StudentHistory";
 import CognitiveProfile from "./pages/CognitiveProfile";
 import Feed from "./pages/Feed";
+import Practice from "./pages/Practice";
+import AdminBehavior from "./pages/AdminBehavior";
 
 function AppRouter() {
   return (
@@ -40,6 +42,8 @@ function AppRouter() {
       <Route path="/admin/history" element={<StudentHistory />} />
       <Route path="/cognitive-profile" element={<CognitiveProfile />} />
       <Route path="/feed" element={<Feed />} />
+      <Route path="/questoes" element={<Practice />} />
+      <Route path="/admin/behavior" element={<AdminBehavior />} />
       <Route path="*" element={<Landing />} />
     </Routes>
   );

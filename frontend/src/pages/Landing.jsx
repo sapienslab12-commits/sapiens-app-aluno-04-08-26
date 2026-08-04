@@ -40,6 +40,13 @@ export default function Landing() {
           >
             Analisar uma prova <ArrowRight className="w-4 h-4" />
           </button>
+          <button
+            onClick={() => nav("/questoes")}
+            className="pill inline-flex items-center gap-2 border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-900 text-base font-medium px-7 py-4 rounded-full"
+            data-testid="landing-practice-cta"
+          >
+            Praticar questões
+          </button>
         </div>
       </div>
 

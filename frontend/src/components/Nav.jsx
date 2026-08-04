@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Compass, History, Sparkles, Trash2, Zap, Brain, ShieldCheck } from "lucide-react";
+import { Compass, History, Sparkles, Trash2, Zap, Brain, ShieldCheck, BookOpen } from "lucide-react";
 
 export default function Nav() {
   return (
@@ -26,6 +26,9 @@ export default function Nav() {
           </Link>
           <Link to="/exams" className="hidden md:flex items-center gap-2 text-sm text-zinc-600 hover:text-zinc-900 px-3 py-2 rounded-full" data-testid="nav-exams">
             <Compass className="w-4 h-4" /> Provas
+          </Link>
+          <Link to="/questoes" className="hidden md:flex items-center gap-2 text-sm text-zinc-600 hover:text-zinc-900 px-3 py-2 rounded-full" data-testid="nav-questoes">
+            <BookOpen className="w-4 h-4" /> Questões
           </Link>
           <Link to="/admin" className="pill inline-flex items-center gap-2 text-xs md:text-sm font-medium bg-emerald-500/10 text-emerald-700 border border-emerald-200 hover:bg-emerald-500/20 px-3 py-2 rounded-full" data-testid="nav-admin">
             <ShieldCheck className="w-4 h-4" /> Admin

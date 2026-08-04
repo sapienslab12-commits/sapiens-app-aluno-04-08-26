@@ -101,3 +101,107 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Test the Sapiens app - Questions page (/questoes) and Admin Behavior Import (/admin/behavior)"
+
+frontend:
+  - task: "Questions Page - Question Card Display"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Question card loads correctly with enunciado, 5 alternatives (A-E), and all data-testids present. Counter shows 18 questions available. Banca/disciplina chips visible (INEP, 2021, Matemática)."
+
+  - task: "Questions Page - Answer Feedback System"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Feedback system works correctly. Green 'Correto!' box appears for correct answers. Red 'Incorreto' box appears for wrong answers with correct letter displayed and explanation text (data-testid='practice-explicacao'). Tested both correct and incorrect answer flows."
+
+  - task: "Questions Page - Step-by-Step Resolution Toggle"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Toggle button 'Ver resolução passo a passo' (data-testid='practice-toggle-resolucao') is present and clickable. Expands step-by-step content when available."
+
+  - task: "Questions Page - Navigation Controls"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "'Próxima' button (data-testid='practice-next') advances to next question correctly. State resets properly (feedback cleared, new question displayed). Navigation works as expected."
+
+  - task: "Admin Behavior Import - Page Layout"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/AdminBehavior.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Page title 'Behavior dos estudantes' displays correctly (data-testid='behavior-title'). Import textarea present (data-testid='behavior-textarea'). 'Usar exemplo' button (data-testid='behavior-sample') fills textarea with 596 characters of sample JSON."
+
+  - task: "Admin Behavior Import - Import Functionality"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/AdminBehavior.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Import button (data-testid='behavior-import-btn') successfully imports behavior data to Firestore. Success toast appears with 'importado' message. Students list refreshes automatically showing 'aluno_123' with '1 evento' count."
+
+  - task: "Admin Behavior Import - Student Row Expansion"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/AdminBehavior.jsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Student row (data-testid='student-row-aluno_123') expands correctly when clicked. Behavior JSON is displayed in a formatted pre element (762 characters). Events count and timestamp visible."
+
+metadata:
+  created_by: "testing_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: true
+
+test_plan:
+  current_focus:
+    - "All tasks tested and verified"
+  stuck_tasks: []
+  test_all: true
+  test_priority: "high_first"
+
+agent_communication:
+    - agent: "testing"
+      message: "Initial testing complete. All features tested successfully. Questions page (/questoes) displays 18 questions with proper feedback, explanations, and navigation. Admin behavior import (/admin/behavior) successfully imports sample data and displays student events. No network errors or console errors detected. All data-testids are correctly implemented."

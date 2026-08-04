@@ -19,6 +19,8 @@ import feed_routes as feed_module
 import annotation_routes as annotation_module
 import admin_routes as admin_module
 import events_routes as events_module
+import questions_routes as questions_module
+import behavior_routes as behavior_module
 from enem_seed import migrate_and_seed
 from feed_seed import seed_feed
 
@@ -48,6 +50,8 @@ api_router.include_router(feed_module.router)
 api_router.include_router(annotation_module.router)
 api_router.include_router(admin_module.router)
 api_router.include_router(events_module.router)
+api_router.include_router(questions_module.router)
+api_router.include_router(behavior_module.router)
 app.include_router(api_router)
 
 app.add_middleware(

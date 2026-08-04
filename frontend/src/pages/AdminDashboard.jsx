@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import Nav from "../components/Nav";
-import { FileText, Zap, Brain, Users, ClipboardList, ArrowRight, ShieldCheck } from "lucide-react";
+import { FileText, Zap, Brain, Users, ClipboardList, ArrowRight, ShieldCheck, Activity } from "lucide-react";
 
 function StatCard({ label, value, hint }) {
   return (
@@ -25,6 +25,8 @@ const SECTIONS = [
     desc: "Response Event Store — histórico append-only por aluno com filtros." },
   { to: "/admin/users", icon: Users, title: "Usuários & permissões",
     desc: "Conceder ou revogar acesso administrativo aos usuários." },
+  { to: "/admin/behavior", icon: Activity, title: "Comportamento (Firestore)",
+    desc: "Importar o behavior dos estudantes para análise e match questão↔comportamento." },
 ];
 
 export default function AdminDashboard() {
