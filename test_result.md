@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Test the Sapiens app - Questions page (/questoes) and Admin Behavior Import (/admin/behavior)"
+user_problem_statement: "Test the Sapiens app - Questions page (/questoes), Admin Behavior Import (/admin/behavior), and Cognitive Score Feature"
 
 frontend:
   - task: "Questions Page - Question Card Display"
@@ -189,15 +189,75 @@ frontend:
           agent: "testing"
           comment: "Student row (data-testid='student-row-aluno_123') expands correctly when clicked. Behavior JSON is displayed in a formatted pre element (762 characters). Events count and timestamp visible."
 
+  - task: "Cognitive Score - Question Answering Updates Score"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Answering questions successfully updates cognitive scores. Tested by answering 4 questions (mix of correct/incorrect). Backend API GET /api/students/me/cognitivo returns updated scores with dominios, competencias, and processos data. Score calculation working (+10 correct, -10 incorrect)."
+
+  - task: "Cognitive Profile Page - Chart Display"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/CognitiveProfile.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Cognitive profile page (/cognitive-profile) displays correctly. Title 'Seu escore cognitivo' visible (data-testid='cog-title'). Three horizontal bar charts render: Domínios (5 bars, data-testid='cog-chart-dominios'), Competências (5 bars, data-testid='cog-chart-competencias'), Processos (7 bars, data-testid='cog-chart-processos'). X-axis shows 0-100 range. Bars color-coded: green (≥66), orange (40-65), red (<40)."
+
+  - task: "Cognitive Profile - Bar Click Navigation"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/CognitiveProfile.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Clicking a bar in any chart navigates to /questoes with correct ontology filter. Tested clicking Processos chart bar → navigated to /questoes?processo=PROC-INC-04. Navigation working for all three chart types (dominio, competencia, processo parameters)."
+
+  - task: "Questions Page - Ontology Filter Display"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "When navigating from cognitive profile with ontology filter, filter banner displays correctly (data-testid='practice-onto-filter'). Shows 'Filtrando por Processo: PROC-INC-04' with filter icon. Question count correctly reduced from 18 to 1 (filtered set). Question card loads with filtered questions."
+
+  - task: "Questions Page - Clear Ontology Filter"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/Practice.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: "Clear filter button (data-testid='practice-clear-filter') works correctly. Clicking 'Limpar' removes filter banner and reloads full question set. Counter changes from 'Questão 1 de 1' to 'Questão 1 de 18'. URL params cleared (dominio, competencia, processo removed)."
+
 metadata:
   created_by: "testing_agent"
-  version: "1.0"
-  test_sequence: 1
+  version: "1.1"
+  test_sequence: 2
   run_ui: true
 
 test_plan:
   current_focus:
-    - "All tasks tested and verified"
+    - "All tasks tested and verified including cognitive score feature"
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
@@ -205,3 +265,5 @@ test_plan:
 agent_communication:
     - agent: "testing"
       message: "Initial testing complete. All features tested successfully. Questions page (/questoes) displays 18 questions with proper feedback, explanations, and navigation. Admin behavior import (/admin/behavior) successfully imports sample data and displays student events. No network errors or console errors detected. All data-testids are correctly implemented."
+    - agent: "testing"
+      message: "Cognitive score feature testing complete. All functionality working correctly: (1) Answering questions updates cognitive scores via POST /api/questions/{id}/answer. (2) GET /api/students/me/cognitivo returns score data with dominios, competencias, processos. (3) /cognitive-profile page displays 3 horizontal bar charts (Domínios: 5 bars, Competências: 5 bars, Processos: 7 bars) with 0-100 X-axis range. (4) Clicking bars navigates to /questoes with ontology filter (e.g., ?processo=PROC-INC-04). (5) Filter banner appears showing filtered type and ID. (6) Question count correctly reduced (tested: 1 of 1 vs full 18). (7) Clear filter button removes filter and restores full question set. No console errors. All data-testids present and functional."

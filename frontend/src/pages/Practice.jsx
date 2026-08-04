@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Nav from "../components/Nav";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { getStudentId } from "../lib/student";
+import { getLabel } from "../lib/ontologyLabels";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +14,8 @@ import {
   ChevronRight,
   Loader2,
   BookOpen,
+  Filter,
+  X,
 } from "lucide-react";
 
 const LETTER_COLORS = {
@@ -22,6 +26,11 @@ const LETTER_COLORS = {
 };
 
 export default function Practice() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dominio = searchParams.get("dominio") || "";
+  const competencia = searchParams.get("competencia") || "";
+  const processo = searchParams.get("processo") || "";
+
   const [questions, setQuestions] = useState([]);
   const [facets, setFacets] = useState({ total: 0, disciplinas: [] });
   const [disciplina, setDisciplina] = useState("");
@@ -37,6 +46,15 @@ export default function Practice() {
   // when the current question became visible (for tempo_resposta_segundos)
   const shownAtRef = useRef(Date.now());
 
+  // active ontology filter coming from the Cognitivo tab (URL param)
+  const ontoFilter = dominio
+    ? { tipo: "Domínio", id: dominio }
+    : competencia
+    ? { tipo: "Competência", id: competencia }
+    : processo
+    ? { tipo: "Processo", id: processo }
+    : null;
+
   useEffect(() => {
     api.get("/questions/facets").then(({ data }) => setFacets(data)).catch(() => {});
   }, []);
@@ -44,7 +62,11 @@ export default function Practice() {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    const params = disciplina ? { disciplina } : {};
+    const params = {};
+    if (disciplina) params.disciplina = disciplina;
+    if (dominio) params.dominio = dominio;
+    if (competencia) params.competencia = competencia;
+    if (processo) params.processo = processo;
     api
       .get("/questions", { params })
       .then(({ data }) => {
@@ -54,7 +76,15 @@ export default function Practice() {
       })
       .catch((e) => setError(e?.response?.data?.detail || "Não foi possível carregar as questões."))
       .finally(() => setLoading(false));
-  }, [disciplina]);
+  }, [disciplina, dominio, competencia, processo]);
+
+  function clearOntoFilter() {
+    const next = new URLSearchParams(searchParams);
+    next.delete("dominio");
+    next.delete("competencia");
+    next.delete("processo");
+    setSearchParams(next);
+  }
 
   const current = questions[index];
 
@@ -139,6 +169,23 @@ export default function Practice() {
             </select>
           )}
         </div>
+
+        {/* Active ontology filter (came from the Cognitivo tab) */}
+        {ontoFilter && (
+          <div className="mt-5 flex items-center gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3" data-testid="practice-onto-filter">
+            <Filter className="w-4 h-4 text-emerald-600" />
+            <span className="text-sm text-emerald-900">
+              Filtrando por <b>{ontoFilter.tipo}</b>: <span className="font-mono-alt">{getLabel(ontoFilter.id)}</span>
+            </span>
+            <button
+              onClick={clearOntoFilter}
+              className="ml-auto inline-flex items-center gap-1 text-sm text-emerald-700 hover:text-emerald-900"
+              data-testid="practice-clear-filter"
+            >
+              <X className="w-4 h-4" /> Limpar
+            </button>
+          </div>
+        )}
 
         {/* Body */}
         <div className="mt-8">

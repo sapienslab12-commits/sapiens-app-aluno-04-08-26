@@ -47,7 +47,11 @@ def _transform(doc_id: str, data: dict) -> dict:
     pedagogia = pipeline.get("pedagogia") or {}
     qualidade = pipeline.get("qualidade") or {}
     distratores = pipeline.get("distratores") or []
+    estrutura = pipeline.get("estrutura_cognitiva") or {}
     alternativas = questao.get("alternativas") or []
+
+    def _onto_ids(key):
+        return [x.get("id") for x in (estrutura.get(key) or []) if isinstance(x, dict) and x.get("id")]
 
     correct = next((a.get("letra") for a in alternativas if a.get("correta")), None)
     if not correct:
@@ -84,6 +88,11 @@ def _transform(doc_id: str, data: dict) -> dict:
             "erros_comuns": pedagogia.get("erros_comuns") or [],
         },
         "observacoes": qualidade.get("observacoes"),
+        "ontologia": {
+            "dominios": _onto_ids("dominios"),
+            "competencias": _onto_ids("competencias"),
+            "processos": _onto_ids("processos"),
+        },
     }
 
 
@@ -125,14 +134,34 @@ def _public_view(item: dict) -> dict:
     }
 
 
-async def list_questions(banca: str | None = None, disciplina: str | None = None) -> list[dict]:
+async def list_questions(
+    banca: str | None = None,
+    disciplina: str | None = None,
+    dominio: str | None = None,
+    competencia: str | None = None,
+    processo: str | None = None,
+) -> list[dict]:
     await _ensure_loaded()
     items = _cache["items"] or []
     if banca:
         items = [i for i in items if (i.get("banca") or "").lower() == banca.lower()]
     if disciplina:
         items = [i for i in items if (i.get("disciplina") or "").lower() == disciplina.lower()]
+    if dominio:
+        items = [i for i in items if dominio in i.get("ontologia", {}).get("dominios", [])]
+    if competencia:
+        items = [i for i in items if competencia in i.get("ontologia", {}).get("competencias", [])]
+    if processo:
+        items = [i for i in items if processo in i.get("ontologia", {}).get("processos", [])]
     return [_public_view(i) for i in items]
+
+
+async def get_item_ontologia(question_id: str) -> dict:
+    await _ensure_loaded()
+    item = (_cache["by_id"] or {}).get(question_id)
+    if not item:
+        return {"dominios": [], "competencias": [], "processos": []}
+    return item.get("ontologia") or {"dominios": [], "competencias": [], "processos": []}
 
 
 async def check_answer(question_id: str, letra: str) -> dict | None:
@@ -306,3 +335,64 @@ async def record_answer_event(
     await run_in_threadpool(_record_event_sync, str(student_id), event)
     logger.info("Firestore: recorded answer event %s for student %s.", event["event_id"], student_id)
     return event
+
+
+# ---------------------------------------------------------------------------
+# Cognitive score  ->  estudantes/{student_id}/cognitivo_scores/atual
+# Incremental: +10 acerto / -10 erro, clamp 0..100, inicia em 50. Sem IA.
+# ---------------------------------------------------------------------------
+COG_SUBCOLLECTION = "cognitivo_scores"
+COG_DOC = "atual"
+
+
+def _clamp(v: int, lo: int = 0, hi: int = 100) -> int:
+    return max(lo, min(hi, v))
+
+
+def _update_cognitivo_sync(sid: str, ontologia: dict, acertou: bool) -> dict:
+    client = _get_client()
+    _ensure_student_sync(client, sid)  # keep the identification file fresh
+    ref = (
+        client.collection(STUDENTS_COLLECTION).document(str(sid))
+        .collection(COG_SUBCOLLECTION).document(COG_DOC)
+    )
+    snap = ref.get()  # tiny aggregate doc — NOT the big itens doc
+    data = snap.to_dict() or {}
+    delta = 10 if acertou else -10
+    for kind in ("dominios", "competencias", "processos"):
+        bucket = data.get(kind) or {}
+        for _id in ontologia.get(kind, []) or []:
+            cur = bucket.get(_id) or {"score": 50, "total": 0, "acertos": 0}
+            cur["score"] = _clamp(int(cur.get("score", 50)) + delta)
+            cur["total"] = int(cur.get("total", 0)) + 1
+            cur["acertos"] = int(cur.get("acertos", 0)) + (1 if acertou else 0)
+            bucket[_id] = cur
+        data[kind] = bucket
+    data["student_id"] = str(sid)
+    data["updated_at"] = _now_iso()
+    ref.set(data)
+    return data
+
+
+def _get_cognitivo_sync(sid: str) -> dict:
+    client = _get_client()
+    ref = (
+        client.collection(STUDENTS_COLLECTION).document(str(sid))
+        .collection(COG_SUBCOLLECTION).document(COG_DOC)
+    )
+    data = ref.get().to_dict() or {}
+    return {
+        "student_id": str(sid),
+        "dominios": data.get("dominios") or {},
+        "competencias": data.get("competencias") or {},
+        "processos": data.get("processos") or {},
+        "updated_at": data.get("updated_at"),
+    }
+
+
+async def update_cognitivo_scores(sid: str, ontologia: dict, acertou: bool) -> dict:
+    return await run_in_threadpool(_update_cognitivo_sync, sid, ontologia, acertou)
+
+
+async def get_cognitivo(sid: str) -> dict:
+    return await run_in_threadpool(_get_cognitivo_sync, sid)

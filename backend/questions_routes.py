@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from auth import require_user
+from models import User
 import firestore_service
 
 logger = logging.getLogger("sapiens.questions")
@@ -31,9 +33,15 @@ class AnswerRequest(BaseModel):
 async def list_questions(
     banca: str | None = Query(default=None),
     disciplina: str | None = Query(default=None),
+    dominio: str | None = Query(default=None),
+    competencia: str | None = Query(default=None),
+    processo: str | None = Query(default=None),
 ):
     try:
-        items = await firestore_service.list_questions(banca=banca, disciplina=disciplina)
+        items = await firestore_service.list_questions(
+            banca=banca, disciplina=disciplina,
+            dominio=dominio, competencia=competencia, processo=processo,
+        )
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Firestore indisponível: {e}")
     return {"items": items, "total": len(items)}
@@ -48,7 +56,11 @@ async def get_facets():
 
 
 @router.post("/{question_id}/answer")
-async def answer_question(question_id: str, payload: AnswerRequest):
+async def answer_question(
+    question_id: str,
+    payload: AnswerRequest,
+    user: User = Depends(require_user),
+):
     try:
         result = await firestore_service.check_answer(question_id, payload.letra)
     except Exception as e:  # noqa: BLE001
@@ -74,5 +86,14 @@ async def answer_question(question_id: str, payload: AnswerRequest):
         result["event_id"] = event["event_id"]
     except Exception as e:  # noqa: BLE001
         logger.error("Falha ao registrar behavior do aluno %s: %s", student_id, e)
+
+    # Incremental cognitive score — tied to the authenticated user (require_user),
+    # never to a URL/param student_id. Reuses the item already read in check_answer
+    # (from cache); only the tiny cognitivo_scores doc is touched. Best-effort.
+    try:
+        ontologia = await firestore_service.get_item_ontologia(question_id)
+        await firestore_service.update_cognitivo_scores(user.user_id, ontologia, result["correct"])
+    except Exception as e:  # noqa: BLE001
+        logger.error("Falha ao atualizar escore cognitivo de %s: %s", user.user_id, e)
 
     return result
