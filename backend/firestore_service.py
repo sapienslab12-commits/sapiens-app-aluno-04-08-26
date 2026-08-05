@@ -402,3 +402,55 @@ async def update_cognitivo_scores(sid: str, ontologia: dict, acertou: bool) -> d
 
 async def get_cognitivo(sid: str) -> dict:
     return await run_in_threadpool(_get_cognitivo_sync, sid)
+
+
+# ---------------------------------------------------------------------------
+# Metas por domínio  ->  estudantes/{student_id}/metas/atual
+# O aluno define um escore-alvo (0..100) por domínio. Simples, definido por ele.
+# ---------------------------------------------------------------------------
+METAS_SUBCOLLECTION = "metas"
+METAS_DOC = "atual"
+
+
+def _metas_ref(client, sid: str):
+    return (
+        client.collection(STUDENTS_COLLECTION).document(str(sid))
+        .collection(METAS_SUBCOLLECTION).document(METAS_DOC)
+    )
+
+
+def _get_metas_sync(sid: str) -> dict:
+    client = _get_client()
+    data = _metas_ref(client, sid).get().to_dict() or {}
+    return {
+        "student_id": str(sid),
+        "dominios": data.get("dominios") or {},
+        "updated_at": data.get("updated_at"),
+    }
+
+
+def _set_metas_sync(sid: str, dominios: dict) -> dict:
+    client = _get_client()
+    _ensure_student_sync(client, sid)
+    ref = _metas_ref(client, sid)
+    prev = (ref.get().to_dict() or {}).get("dominios") or {}
+    now = _now_iso()
+    novos = {}
+    for dom_id, alvo in (dominios or {}).items():
+        try:
+            alvo = _clamp(int(alvo))
+        except (TypeError, ValueError):
+            continue
+        criada = (prev.get(dom_id) or {}).get("criada_em") or now
+        novos[dom_id] = {"alvo": alvo, "criada_em": criada}
+    data = {"student_id": str(sid), "dominios": novos, "updated_at": now}
+    ref.set(data)
+    return {"student_id": str(sid), "dominios": novos, "updated_at": now}
+
+
+async def get_metas(sid: str) -> dict:
+    return await run_in_threadpool(_get_metas_sync, sid)
+
+
+async def set_metas(sid: str, dominios: dict) -> dict:
+    return await run_in_threadpool(_set_metas_sync, sid, dominios)

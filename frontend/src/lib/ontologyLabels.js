@@ -33,6 +33,28 @@ const LABELS = {
   "PROC-TEXT-03": "Organização de múltiplos dados",
   "PROC-INC-04": "Raciocínio combinatório (contagem)",
   "PROC-MUD-01": "Análise de variação em funções",
+
+  // ---- Habilidades Observáveis (Nível 4) ----
+  "HAB-01": "Operações aritméticas básicas",
+  "HAB-02": "Comparação de razões",
+  "HAB-03": "Aplicação de proporcionalidade",
+  "HAB-05": "Cálculo de porcentagens",
+  "HAB-06": "Aproximação numérica",
+  "HAB-08": "Conversão de unidades",
+  "HAB-09": "Análise dimensional",
+  "HAB-10": "Identificação de figuras planas",
+  "HAB-11": "Decomposição de figuras",
+  "HAB-12": "Cálculo de áreas",
+  "HAB-13": "Cálculo de volumes",
+  "HAB-18": "Interpretação de variação",
+  "HAB-19": "Análise de funções por partes",
+  "HAB-30": "Contagem e combinações",
+  "HAB-38": "Modelagem algébrica",
+  "HAB-39": "Representação gráfica",
+  "HAB-41": "Decodificação de numerais",
+  "HAB-42": "Leitura de definições técnicas",
+  "HAB-47": "Integração de informações textuais",
+  "HAB-48": "Integração de dados do enunciado",
 };
 
 // Fallback: gera algo legível para IDs ainda não catalogados.
